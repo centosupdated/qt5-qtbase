@@ -8,6 +8,10 @@
 %endif
 %global openssl -openssl-linked
 
+%global no_feature_statx -no-feature-statx
+%global no_feature_renameat2 -no-feature-renameat2
+%global no_feature_getentropy -no-feature-getentropy
+
 # support qtchooser (adds qtchooser .conf file)
 %global qtchooser 1
 %if 0%{?qtchooser}
@@ -37,8 +41,8 @@ BuildRequires: pkgconfig(libsystemd)
 
 Name:    qt5-qtbase
 Summary: Qt5 - QtBase components
-Version: 5.11.1
-Release: 7%{?dist}
+Version: 5.12.5
+Release: 4%{?dist}
 
 # See LGPL_EXCEPTIONS.txt, for exception details
 License: LGPLv2 with exceptions or GPLv3 with exceptions
@@ -87,12 +91,9 @@ Patch51: qtbase-hidpi_scale_at_192.patch
 # 2. Workaround sysmacros.h (pre)defining major/minor a breaking stuff
 Patch52: qtbase-opensource-src-5.7.1-moc_macros.patch
 
-# QMimeType: remove unwanted *.bin as preferredSuffix for octet-stream
-# This leads to an automatically appended .bin when saving a file.
-# https://bugs.freedesktop.org/show_bug.cgi?id=101667
-# https://bugs.kde.org/382437
-# Fixed upstream in shared-mime-info 1.10
-Patch53: qtbase-fdo101667.patch
+# CMake generates wrong -isystem /usr/include compilations flags with Qt5::Gui
+# https://bugzilla.redhat.com/1704474
+Patch53: qtbase-everywhere-src-5.12.1-qt5gui_cmake_isystem_includes.patch
 
 # respect QMAKE_LFLAGS_RELEASE when building qmake
 Patch54: qtbase-qmake_LFLAGS.patch
@@ -101,7 +102,7 @@ Patch54: qtbase-qmake_LFLAGS.patch
 Patch61: qt5-qtbase-cxxflag.patch
 
 # support firebird version 3.x
-Patch64: qt5-qtbase-5.9.1-firebird.patch
+Patch64: qt5-qtbase-5.12.1-firebird.patch
 
 # fix for new mariadb
 Patch65: qtbase-opensource-src-5.9.0-mysql.patch
@@ -113,18 +114,6 @@ Patch67: https://bugreports.qt.io/secure/attachment/66353/xcberror_filter.patch
 
 Patch68: qtbase-ambiguous-python-shebang.patch
 
-Patch69: qt5-qtbase-glibc.patch
-
-# Bug 1667860 - CVE-2018-19870 qt5-qtbase: QImage allocation failure in qgifhandler
-Patch70: qt5-qtbase-CVE-2018-19870.patch
-
-# Bug 1667858 - CVE-2018-15518 qt5-qtbase: Double free in QXmlStreamReader
-Patch71: qt5-qtbase-CVE-2018-15518.patch
-
-# Bug 1667859 - CVE-2018-19873 qt5-qtbase: QBmpHandler segmentation fault on malformed BMP file
-Patch72: qt5-qtbase-CVE-2018-19873.patch
-
-Patch100: qtbase-always-generate-private-includes.patch
 Patch101: qtbase-allow-dbus-not-running-during-build.patch
 
 # Do not check any files in %%{_qt5_plugindir}/platformthemes/ for requires.
@@ -170,7 +159,6 @@ BuildRequires: openssl-devel%{?openssl11: >= 1.1}
 %endif
 BuildRequires: pkgconfig(libpulse) pkgconfig(libpulse-mainloop-glib)
 %if 0%{?fedora}
-%global xkbcommon -system-xkbcommon
 BuildRequires: pkgconfig(libinput)
 BuildRequires: pkgconfig(xcb-xkb) >= 1.10
 BuildRequires: pkgconfig(xkbcommon) >= 0.4.1
@@ -180,13 +168,12 @@ BuildRequires: pkgconfig(xkbcommon-x11) >= 0.4.1
 %if 0%{?rhel} == 6
 %global xcb -qt-xcb
 %endif
-%global xkbcommon -qt-xkbcommon
 Provides: bundled(libxkbcommon) = 0.4.1
 %endif
 BuildRequires: pkgconfig(xkeyboard-config)
 %if 0%{?fedora} || 0%{?rhel} > 6
 %global egl 1
-BuildRequires: pkgconfig(egl)
+BuildRequires: libEGL-devel
 BuildRequires: pkgconfig(gbm)
 BuildRequires: pkgconfig(glesv2)
 %global sqlite -system-sqlite
@@ -207,6 +194,7 @@ BuildRequires: libicu-devel
 BuildRequires: pkgconfig(xcb) pkgconfig(xcb-glx) pkgconfig(xcb-icccm) pkgconfig(xcb-image) pkgconfig(xcb-keysyms) pkgconfig(xcb-renderutil)
 BuildRequires: pkgconfig(zlib)
 BuildRequires: perl-generators
+BuildRequires: python3
 BuildRequires: qt5-rpm-macros
 
 %if 0%{?build_tests}
@@ -255,7 +243,6 @@ BuildArch: noarch
 
 %package devel
 Summary: Development files for %{name}
-Provides: %{name}-private-devel = %{version}-%{release}
 Requires: %{name}%{?_isa} = %{version}-%{release}
 Requires: %{name}-gui%{?_isa}
 %if 0%{?egl}
@@ -267,6 +254,16 @@ Requires: qt5-rpm-macros
 Requires: clang >= 3.7.0
 %endif
 %description devel
+%{summary}.
+
+%package private-devel
+Summary: Development files for %{name} private APIs
+# upgrade path, when private-devel was introduced
+Obsoletes: %{name}-devel < 5.12.1-3
+Requires: %{name}-devel%{?_isa} = %{version}-%{release}
+# QtPrintSupport/private requires cups/ppd.h
+Requires: cups-devel
+%description private-devel
 %{summary}.
 
 %package examples
@@ -328,7 +325,7 @@ Requires: %{name}%{?_isa} = %{version}-%{release}
 
 %package postgresql
 Summary: PostgreSQL driver for Qt5's SQL classes
-BuildRequires: postgresql-devel
+BuildRequires: libpq-devel
 Requires: %{name}%{?_isa} = %{version}-%{release}
 %description postgresql
 %{summary}.
@@ -363,12 +360,13 @@ Qt5 libraries used for drawing widgets and OpenGL items.
 
 ## upstream fixes
 %patch4 -p1 -b .QTBUG-35459
-%patch8 -p1 -b .tell-the-truth-about-private-api
+# omit '-b .tell-the-truth-about-private-api' so it doesn't end up in installed files -- rdieter
+%patch8 -p1
 
 %patch50 -p1 -b .QT_VERSION_CHECK
 %patch51 -p1 -b .hidpi_scale_at_192
 %patch52 -p1 -b .moc_macros
-# %patch53 -p1 -b .fdo101667
+%patch53 -p1 -b .qt5gui_cmake_isystem_includes
 %patch54 -p1 -b .qmake_LFLAGS
 %patch61 -p1 -b .qt5-qtbase-cxxflag
 %patch64 -p1 -b .firebird
@@ -377,16 +375,9 @@ Qt5 libraries used for drawing widgets and OpenGL items.
 %endif
 # FIXME/REBASE
 #patch67 -p1 -b .xcberror_filter
-%patch68 -p1 -b .ambiguous-python-shebang
-%patch69 -p1 -b .qtbase-glibc
-%patch70 -p1 -b .CVE-2018-19870
-%patch71 -p1 -b .CVE-2018-15518
-%patch72 -p1 -b .CVE-2018-19873
+%patch68 -p1
 
-%patch100 -p1 -b .always-generate-private-includes
 %patch101 -p1 -b .qtbase-allow-dbus-not-running-during-build
-
-rm -fv mkspecs/features/uikit/devices.py.ambiguous-python-shebang
 
 # move some bundled libs to ensure they're not accidentally used
 pushd src/3rdparty
@@ -473,6 +464,9 @@ export MAKEFLAGS="%{?_smp_mflags}"
   -system-zlib \
   %{?use_gold_linker} \
   -no-directfb \
+  %{?no_feature_renameat2} \
+  %{?no_feature_statx} \
+  %{?no_feature_getentropy} \
   QMAKE_CFLAGS_RELEASE="${CFLAGS:-$RPM_OPT_FLAGS}" \
   QMAKE_CXXFLAGS_RELEASE="${CXXFLAGS:-$RPM_OPT_FLAGS}" \
   QMAKE_LFLAGS_RELEASE="${LDFLAGS:-$RPM_LD_FLAGS}"
@@ -496,9 +490,20 @@ make install INSTALL_ROOT=%{buildroot}
 
 %if 0%{?build_tests}
 # Install tests for gating
-pushd tests
-make install INSTALL_ROOT=%{buildroot}
-popd
+mkdir -p %{buildroot}%{_qt5_libdir}/qt5
+find ./tests -not -path '*/\.*' -type d | while read LINE
+do
+    mkdir -p "%{buildroot}%{_qt5_libdir}/qt5/$LINE"
+done
+find ./tests -not -path '*/\.*' -not -name '*.h' -not -name '*.cpp' -not -name '*.pro' -not -name 'uic_wrapper.sh' -not -name 'Makefile' -type f | while read LINE
+do
+    cp -r --parents "$LINE" %{buildroot}%{_qt5_libdir}/qt5/
+done
+
+# Remove tests which will produce error when checking rpath
+rm -rf %{buildroot}%{_qt5_libdir}/qt5/tests/auto/corelib/plugin/qpluginloader/elftest
+# Remove android stuff which will just add us dependencies on Perl modules
+rm -rf %{buildroot}%{_qt5_libdir}/qt5/tests/auto/android
 %endif
 
 install -m644 -p -D %{SOURCE1} %{buildroot}%{_qt5_datadir}/qtlogging.ini
@@ -606,6 +611,9 @@ mkdir -p %{buildroot}%{_qt5_headerdir}/QtXcb
 install -m 644 src/plugins/platforms/xcb/*.h %{buildroot}%{_qt5_headerdir}/QtXcb/
 
 %check
+# verify Qt5.pc
+export PKG_CONFIG_PATH=%{buildroot}%{_libdir}/pkgconfig
+test "$(pkg-config --modversion Qt5)" = "%{version}"
 %if 0%{?tests}
 ## see tests/README for expected environment (running a plasma session essentially)
 ## we are not quite there yet
@@ -666,7 +674,9 @@ fi
 %endif
 
 %files
-%license LICENSE.LGPL* LGPL_EXCEPTION.txt LICENSE.FDL
+%license LICENSE.FDL
+%license LICENSE.GPL*
+%license LICENSE.LGPL*
 %if 0%{?qtchooser}
 %dir %{_sysconfdir}/xdg/qtchooser
 # not editable config files, so not using %%config here
@@ -699,7 +709,10 @@ fi
 %{_qt5_docdir}/global/
 %{_qt5_importdir}/
 %{_qt5_translationdir}/
-%dir %{_qt5_prefix}/
+%if "%{_qt5_prefix}" != "%{_prefix}"
+ %dir %{_qt5_prefix}/
+%endif
+%dir %{_qt5_archdatadir}/
 %dir %{_qt5_datadir}/
 %{_qt5_datadir}/qtlogging.ini
 %dir %{_qt5_libexecdir}/
@@ -833,6 +846,14 @@ fi
 %{_qt5_libdir}/libQt5EglFsKmsSupport.so
 %endif
 
+## private-devel globs
+# keep mkspecs/modules stuff  in -devel for now, https://bugzilla.redhat.com/show_bug.cgi?id=1705280
+%{_qt5_archdatadir}/mkspecs/modules/qt_lib_*_private.pri
+%exclude %{_qt5_headerdir}/*/%{version}/*/private/
+
+%files private-devel
+%{_qt5_headerdir}/*/%{version}/*/private/
+#{_qt5_archdatadir}/mkspecs/modules/qt_lib_*_private.pri
 
 %files static
 %{_qt5_libdir}/libQt5Bootstrap.*a
@@ -917,8 +938,7 @@ fi
 %{_qt5_libdir}/cmake/Qt5Sql/Qt5Sql_QTDSDriverPlugin.cmake
 %endif
 
-%post gui -p /sbin/ldconfig
-%postun gui -p /sbin/ldconfig
+%ldconfig_scriptlets gui
 
 %files gui
 %dir %{_sysconfdir}/X11/xinit
@@ -984,15 +1004,27 @@ fi
 %{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QXcbIntegrationPlugin.cmake
 %{_qt5_plugindir}/xcbglintegrations/libqxcb-glx-integration.so
 %{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QXcbGlxIntegrationPlugin.cmake
-%{_qt5_plugindir}/platformthemes/libqflatpak.so
+%{_qt5_plugindir}/platformthemes/libqxdgdesktopportal.so
 %{_qt5_plugindir}/platformthemes/libqgtk3.so
-%{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QFlatpakThemePlugin.cmake
+%{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QXdgDesktopPortalThemePlugin.cmake
 %{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QGtk3ThemePlugin.cmake
 %{_qt5_plugindir}/printsupport/libcupsprintersupport.so
 %{_qt5_libdir}/cmake/Qt5PrintSupport/Qt5PrintSupport_QCupsPrinterSupportPlugin.cmake
 
 
 %changelog
+* Wed Nov 27 2019 Jan Grulich <jgrulich@redhat.com> - 5.12-5-4
+- Fix build on RHEL 7 kernel
+  Resolves: bz#1733135
+
+* Thu Nov 07 2019 Jan Grulich <jgrulich@redhat.com> - 5.12-5-2
+- Remove Android specific test to avoid unnecessary dependencies
+  Resolves: bz#1733135
+
+* Tue Oct 29 2019 Jan Grulich <jgrulich@redhat.com> - 5.12-5-1
+- 5.12.5 + sync with Fedora
+  Resolves: bz#1733135
+
 * Wed May 22 2019 Jan Grulich <jgrulich@redhat.com> - 5.11-1-7
 - Move libQt5EglFSDeviceIntegration lib out of the -devel subpkg
   Resolves: bz#1692970
