@@ -57,7 +57,7 @@ BuildRequires: pkgconfig(libsystemd)
 Summary: Qt5 - QtBase components
 Name:    qt5-qtbase
 Version: 5.9.7
-Release: 2%{?dist}
+Release: 4%{?dist}
 
 # See LGPL_EXCEPTIONS.txt, for exception details
 License: LGPLv2 with exceptions or GPLv3 with exceptions
@@ -66,6 +66,10 @@ Source0: http://download.qt.io/official_releases/qt/5.9/%{version}/submodules/%{
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1227295
 Source1: qtlogging.ini
+
+# header file to workaround multilib issue
+# https://bugzilla.redhat.com/show_bug.cgi?id=1534528
+Source4: qtcore-config-multilib.h
 
 # header file to workaround multilib issue
 # https://bugzilla.redhat.com/show_bug.cgi?id=1036956
@@ -104,6 +108,12 @@ Patch62: qt5-qtbase-5.9.1-firebird.patch
 
 # fix for new mariadb
 Patch63: qtbase-opensource-src-5.9.0-mysql.patch
+
+# CVE-2020-0570 qt5: qt: files placed by attacker can influence the working directory and lead to malicious code execution
+Patch200: qtbase-qlibrary-do-not-attempt-to-load-library-relative-to-pwd.patch
+
+# CVE-2020-0569 qt5-qtbase: qt: files placed by attacker can influence the working directory and lead to malicious code execution
+Patch201: qtbase-do-not-load-plugin-from-pwd.patch
 
 # Do not check any files in %%{_qt5_plugindir}/platformthemes/ for requires.
 # Those themes are there for platform integration. If the required libraries are
@@ -369,6 +379,10 @@ RPM macros for building Qt5 packages.
 %patch62 -p1 -b .firebird
 %patch63 -p1 -b .mysql
 
+# Security fixes
+%patch200 -p1 -b .qlibrary-do-not-attempt-to-load-library-relative-to-pwd
+%patch201 -p1 -b .do-not-load-plugin-from-pwd
+
 %if 0%{?inject_optflags}
 ## adjust $RPM_OPT_FLAGS
 
@@ -564,6 +578,9 @@ done
 popd
 
 %ifarch %{multilib_archs}
+# multilib: qtcore-config.h
+  mv %{buildroot}%{_qt5_headerdir}/QtCore/qtcore-config.h %{buildroot}%{_qt5_headerdir}/QtCore/qtcore-config-%{__isa_bits}.h
+  install -p -m644 -D %{SOURCE4} %{buildroot}%{_qt5_headerdir}/QtCore/qtcore-config.h
 # multilib: qconfig.h
   mv %{buildroot}%{_qt5_headerdir}/QtCore/qconfig.h %{buildroot}%{_qt5_headerdir}/QtCore/qconfig-%{__isa_bits}.h
   install -p -m644 -D %{SOURCE5} %{buildroot}%{_qt5_headerdir}/QtCore/qconfig.h
@@ -689,7 +706,6 @@ fi
 %{_qt5_libdir}/libQt5Sql.so.5*
 %{_qt5_libdir}/libQt5Test.so.5*
 %{_qt5_libdir}/libQt5Xml.so.5*
-%{_qt5_libdir}/libQt5EglFSDeviceIntegration.so.5*
 %dir %{_qt5_libdir}/cmake/
 %dir %{_qt5_libdir}/cmake/Qt5/
 %dir %{_qt5_libdir}/cmake/Qt5Concurrent/
@@ -981,6 +997,7 @@ fi
 %{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QIbusPlatformInputContextPlugin.cmake
 %if 0%{?egl}
 %{_qt5_libdir}/libQt5EglFsKmsSupport.so.5*
+%{_qt5_libdir}/libQt5EglFSDeviceIntegration.so.5*
 %{_qt5_plugindir}/platforms/libqeglfs.so
 %{_qt5_plugindir}/platforms/libqminimalegl.so
 %dir %{_qt5_plugindir}/egldeviceintegrations/
@@ -1020,6 +1037,18 @@ fi
 
 
 %changelog
+* Tue May 19 2020 Jan Grulich <jgrulich@redhat.com> - 5.9.7-4
+- Fix: Files placed by attacker can influence the working directory and lead to malicious code execution
+  Resolves: bz#1814740
+  Resolves: bz#1814685
+
+* Wed Feb 19 2020 Jan Grulich <jgrulich@redhat.com> - 5.9.7-3
+- Fix multilib issue with qtcore-config.h header file
+  Resolves: bz#1534528
+
+- Move libQt5EglFSDeviceIntegration lib into correct subpackage
+  Resolves: bz#1792680
+
 * Thu Feb 07 2019 Jan Grulich <jgrulich@redhat.com> - 5.9.7-1
 - Enable -doc subpkg on PPC
   Resolves: bz#1564000
