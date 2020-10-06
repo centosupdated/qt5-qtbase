@@ -3,9 +3,7 @@
 %global multilib_basearchs x86_64 %{?mips64} ppc64 s390x sparc64
 
 # support openssl-1.1
-%if 0%{?fedora} > 26
 %global openssl11 1
-%endif
 %global openssl -openssl-linked
 
 %global no_feature_statx -no-feature-statx
@@ -42,7 +40,7 @@ BuildRequires: pkgconfig(libsystemd)
 Name:    qt5-qtbase
 Summary: Qt5 - QtBase components
 Version: 5.12.5
-Release: 6%{?dist}
+Release: 8%{?dist}
 
 # See LGPL_EXCEPTIONS.txt, for exception details
 License: LGPLv2 with exceptions or GPLv3 with exceptions
@@ -130,6 +128,8 @@ Patch202: qtbase-add-expansion-limit-for-entities.patch
 # CVE-2020-13962 qt5-qtbase: qt5: incorrectly calls SSL_shutdown() in OpenSSL mid-handshake causing denial of service in TLS applications
 Patch203: qtbase-openssl-handle-ssl-shutdown-errors-properly.patch
 
+# CVE-2020-17507 qt5-qtbase: qt: buffer over-read in read_xbm_body in gui/image/qxbmhandler.cpp
+Patch204: qtbase-fix-buffer-overflow-in-xbm-parser.patch
 
 # Do not check any files in %%{_qt5_plugindir}/platformthemes/ for requires.
 # Those themes are there for platform integration. If the required libraries are
@@ -167,24 +167,12 @@ BuildRequires: pkgconfig(libproxy-1.0)
 BuildRequires: pkgconfig(ice) pkgconfig(sm)
 BuildRequires: pkgconfig(libpng)
 BuildRequires: pkgconfig(libudev)
-%if 0%{?fedora} == 26
-BuildRequires: compat-openssl10-devel
-%else
-BuildRequires: openssl-devel%{?openssl11: >= 1.1}
-%endif
+BuildRequires: openssl-devel
 BuildRequires: pkgconfig(libpulse) pkgconfig(libpulse-mainloop-glib)
-%if 0%{?fedora}
 BuildRequires: pkgconfig(libinput)
 BuildRequires: pkgconfig(xcb-xkb) >= 1.10
 BuildRequires: pkgconfig(xkbcommon) >= 0.4.1
 BuildRequires: pkgconfig(xkbcommon-x11) >= 0.4.1
-%else
-# not Fedora
-%if 0%{?rhel} == 6
-%global xcb -qt-xcb
-%endif
-Provides: bundled(libxkbcommon) = 0.4.1
-%endif
 BuildRequires: pkgconfig(xkeyboard-config)
 %if 0%{?fedora} || 0%{?rhel} > 6
 %global egl 1
@@ -399,6 +387,8 @@ Qt5 libraries used for drawing widgets and OpenGL items.
 %patch201 -p1 -b .do-not-load-plugin-from-pwd
 %patch202 -p1 -b .add-expansion-limit-for-entities
 %patch203 -p1 -b .openssl-handle-ssl-shutdown-errors-properly
+%patch204 -p1 -b .fix-buffer-overflow-in-xbm-parser
+
 
 # move some bundled libs to ensure they're not accidentally used
 pushd src/3rdparty
@@ -756,6 +746,7 @@ fi
 %dir %{_qt5_plugindir}/script/
 %dir %{_qt5_plugindir}/sqldrivers/
 %dir %{_qt5_plugindir}/styles/
+%{_qt5_plugindir}/generic/libqlibinputplugin.so
 %{_qt5_plugindir}/sqldrivers/libqsqlite.so
 %{_qt5_libdir}/cmake/Qt5Sql/Qt5Sql_QSQLiteDriverPlugin.cmake
 
@@ -841,6 +832,7 @@ fi
 %{_qt5_libdir}/cmake/Qt5DBus/Qt5DBusConfig*.cmake
 %{_qt5_libdir}/cmake/Qt5DBus/Qt5DBusMacros.cmake
 %{_qt5_libdir}/cmake/Qt5Gui/Qt5GuiConfig*.cmake
+%{_qt5_libdir}/cmake/Qt5Gui/Qt5Gui_QLibInputPlugin.cmake
 %{_qt5_libdir}/cmake/Qt5Network/Qt5NetworkConfig*.cmake
 %{_qt5_libdir}/cmake/Qt5OpenGL/Qt5OpenGLConfig*.cmake
 %{_qt5_libdir}/cmake/Qt5PrintSupport/Qt5PrintSupportConfig*.cmake
@@ -1034,6 +1026,14 @@ fi
 
 
 %changelog
+* Mon Oct 05 2020 Jan Grulich <jgrulich@redhat.com> - 5.12.5-8
+- Build against system xkb and openssl 1.1
+  Resolves: bz#1882375
+
+* Thu Sep 24 2020 Jan Grulich <jgrulich@redhat.com> - 5.12.5-7
+- Fix buffer overflow in XBM parser
+  Resolves: bz#1870364
+
 * Tue Jul 14 2020 Jan Grulich <jgrulich@redhat.com> - 5.12.5-6
 - OpenSSL: handle SSL_shutdown's errors properly
   Resolves: bz#1851538
