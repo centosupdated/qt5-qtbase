@@ -42,7 +42,7 @@ BuildRequires: pkgconfig(libsystemd)
 Name:    qt5-qtbase
 Summary: Qt5 - QtBase components
 Version: 5.12.5
-Release: 4%{?dist}
+Release: 6%{?dist}
 
 # See LGPL_EXCEPTIONS.txt, for exception details
 License: LGPLv2 with exceptions or GPLv3 with exceptions
@@ -115,6 +115,21 @@ Patch67: https://bugreports.qt.io/secure/attachment/66353/xcberror_filter.patch
 Patch68: qtbase-ambiguous-python-shebang.patch
 
 Patch101: qtbase-allow-dbus-not-running-during-build.patch
+
+# Security fixes
+
+# CVE-2020-0570 qt5: qt: files placed by attacker can influence the working directory and lead to malicious code execution
+Patch200: qtbase-qlibrary-do-not-attempt-to-load-library-relative-to-pwd.patch
+
+# CVE-2020-0569 qt5-qtbase: qt: files placed by attacker can influence the working directory and lead to malicious code execution
+Patch201: qtbase-do-not-load-plugin-from-pwd.patch
+
+# CVE-2015-9541 qt5: qt: XML entity expansion vulnerability
+Patch202: qtbase-add-expansion-limit-for-entities.patch
+
+# CVE-2020-13962 qt5-qtbase: qt5: incorrectly calls SSL_shutdown() in OpenSSL mid-handshake causing denial of service in TLS applications
+Patch203: qtbase-openssl-handle-ssl-shutdown-errors-properly.patch
+
 
 # Do not check any files in %%{_qt5_plugindir}/platformthemes/ for requires.
 # Those themes are there for platform integration. If the required libraries are
@@ -378,6 +393,12 @@ Qt5 libraries used for drawing widgets and OpenGL items.
 %patch68 -p1
 
 %patch101 -p1 -b .qtbase-allow-dbus-not-running-during-build
+
+# Security fixes
+%patch200 -p1 -b .qlibrary-do-not-attempt-to-load-library-relative-to-pwd
+%patch201 -p1 -b .do-not-load-plugin-from-pwd
+%patch202 -p1 -b .add-expansion-limit-for-entities
+%patch203 -p1 -b .openssl-handle-ssl-shutdown-errors-properly
 
 # move some bundled libs to ensure they're not accidentally used
 pushd src/3rdparty
@@ -1013,19 +1034,31 @@ fi
 
 
 %changelog
-* Wed Nov 27 2019 Jan Grulich <jgrulich@redhat.com> - 5.12-5-4
+* Tue Jul 14 2020 Jan Grulich <jgrulich@redhat.com> - 5.12.5-6
+- OpenSSL: handle SSL_shutdown's errors properly
+  Resolves: bz#1851538
+
+* Mon May 11 2020 Jan Grulich <jgrulich@redhat.com> - 5.12.5-5
+- Fix: Files placed by attacker can influence the working directory and lead to malicious code execution
+  Resolves: bz#1814739
+  Resolves: bz#1814683
+
+- Fix: XML entity expansion vulnerability
+  Resolves: bz#1822193
+
+* Wed Nov 27 2019 Jan Grulich <jgrulich@redhat.com> - 5.12.5-4
 - Fix build on RHEL 7 kernel
   Resolves: bz#1733135
 
-* Thu Nov 07 2019 Jan Grulich <jgrulich@redhat.com> - 5.12-5-2
+* Thu Nov 07 2019 Jan Grulich <jgrulich@redhat.com> - 5.12.5-2
 - Remove Android specific test to avoid unnecessary dependencies
   Resolves: bz#1733135
 
-* Tue Oct 29 2019 Jan Grulich <jgrulich@redhat.com> - 5.12-5-1
+* Tue Oct 29 2019 Jan Grulich <jgrulich@redhat.com> - 5.12.5-1
 - 5.12.5 + sync with Fedora
   Resolves: bz#1733135
 
-* Wed May 22 2019 Jan Grulich <jgrulich@redhat.com> - 5.11-1-7
+* Wed May 22 2019 Jan Grulich <jgrulich@redhat.com> - 5.11.1-7
 - Move libQt5EglFSDeviceIntegration lib out of the -devel subpkg
   Resolves: bz#1692970
 
