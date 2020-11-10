@@ -57,7 +57,7 @@ BuildRequires: pkgconfig(libsystemd)
 Summary: Qt5 - QtBase components
 Name:    qt5-qtbase
 Version: 5.9.7
-Release: 4%{?dist}
+Release: 5%{?dist}
 
 # See LGPL_EXCEPTIONS.txt, for exception details
 License: LGPLv2 with exceptions or GPLv3 with exceptions
@@ -114,6 +114,9 @@ Patch200: qtbase-qlibrary-do-not-attempt-to-load-library-relative-to-pwd.patch
 
 # CVE-2020-0569 qt5-qtbase: qt: files placed by attacker can influence the working directory and lead to malicious code execution
 Patch201: qtbase-do-not-load-plugin-from-pwd.patch
+
+# CVE-2020-17507 qt5-qtbase: qt: buffer over-read in read_xbm_body in gui/image/qxbmhandler.cpp
+Patch202: qtbase-fix-buffer-overflow-in-xbm-parser.patch
 
 # Do not check any files in %%{_qt5_plugindir}/platformthemes/ for requires.
 # Those themes are there for platform integration. If the required libraries are
@@ -382,6 +385,7 @@ RPM macros for building Qt5 packages.
 # Security fixes
 %patch200 -p1 -b .qlibrary-do-not-attempt-to-load-library-relative-to-pwd
 %patch201 -p1 -b .do-not-load-plugin-from-pwd
+%patch202 -p1 -b .fix-buffer-overflow-in-xbm-parser
 
 %if 0%{?inject_optflags}
 ## adjust $RPM_OPT_FLAGS
@@ -1037,6 +1041,10 @@ fi
 
 
 %changelog
+* Thu Sep 24 2020 Jan Grulich <jgrulich@redhat.com> - 5.9.7-5
+- Fix buffer overflow in XBM parser
+  Resolves: bz#1870365
+
 * Tue May 19 2020 Jan Grulich <jgrulich@redhat.com> - 5.9.7-4
 - Fix: Files placed by attacker can influence the working directory and lead to malicious code execution
   Resolves: bz#1814740
