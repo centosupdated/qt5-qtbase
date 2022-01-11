@@ -57,7 +57,7 @@ BuildRequires: pkgconfig(libsystemd)
 Name:    qt5-qtbase
 Summary: Qt5 - QtBase components
 Version: 5.15.2
-Release: 27%{?dist}
+Release: 28%{?dist}
 
 
 # See LGPL_EXCEPTIONS.txt, for exception details
@@ -143,7 +143,9 @@ Patch90: %{name}-gcc11.patch
 # https://invent.kde.org/qt/qt/qtbase, kde/5.15 branch
 # git diff v5.15.2..HEAD | gzip > kde-5.15-rollup-$(date +%Y%m%d).patch.gz
 # patch100 in lookaside cache due to large'ish size -- rdieter
-Patch100: kde-5.15-rollup-20211012.patch.gz
+Patch100: kde-5.15-rollup-20211206.patch.gz
+# HACK to make 'fedpkg sources' consider it 'used"
+Source100: kde-5.15-rollup-20211206.patch.gz
 Patch101: 0068-Bump-version.patch
 
 Patch102: qtbase-CVE-2021-38593.patch
@@ -681,6 +683,9 @@ EOF
 mkdir -p %{buildroot}%{_qt5_headerdir}/QtXcb
 install -m 644 src/plugins/platforms/xcb/*.h %{buildroot}%{_qt5_headerdir}/QtXcb/
 
+# drop Qt5Bootstrap from -static (#2017661)
+rm -f %{buildroot}%{_qt5_libdir}/libQt5Bootstrap.*a
+rm -f %{buildroot}%{_qt5_libdir}/libQt5Bootstrap.prl
 
 %check
 # verify Qt5.pc
@@ -953,8 +958,6 @@ fi
 #{_qt5_archdatadir}/mkspecs/modules/qt_lib_*_private.pri
 
 %files static
-%{_qt5_libdir}/libQt5Bootstrap.*a
-%{_qt5_libdir}/libQt5Bootstrap.prl
 %{_qt5_headerdir}/QtOpenGLExtensions/
 %{_qt5_libdir}/libQt5OpenGLExtensions.*a
 %{_qt5_libdir}/libQt5OpenGLExtensions.prl
@@ -1116,6 +1119,12 @@ fi
 
 
 %changelog
+* Tue Dec 07 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.2-28
+- Sync with Fedora:
+  - sync kde/5.15 branch patches
+
+  Resolves: bz#2018876
+
 * Mon Oct 18 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.2-27
 - Sync with Fedora:
   - sync kde/5.15 branch patches
