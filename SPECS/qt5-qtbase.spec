@@ -38,7 +38,7 @@ BuildRequires: pkgconfig(libsystemd)
 Name:    qt5-qtbase
 Summary: Qt5 - QtBase components
 Version: 5.15.2
-Release: 3%{?dist}
+Release: 4%{?dist}
 
 # See LGPL_EXCEPTIONS.txt, for exception details
 License: LGPLv2 with exceptions or GPLv3 with exceptions
@@ -107,7 +107,7 @@ Patch68: qtbase-ambiguous-python-shebang.patch
 
 
 # Security fixes
-
+Patch100: qtbase-CVE-2021-38593.patch
 
 # Do not check any files in %%{_qt5_plugindir}/platformthemes/ for requires.
 # Those themes are there for platform integration. If the required libraries are
@@ -358,6 +358,7 @@ Qt5 libraries used for drawing widgets and OpenGL items.
 %endif
 %patch68 -p1
 
+%patch100 -p1 -b .CVE-2021-38593
 
 # move some bundled libs to ensure they're not accidentally used
 pushd src/3rdparty
@@ -1024,6 +1025,10 @@ fi
 
 
 %changelog
+* Tue Oct 12 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.2-4
+- Fix out-of-bounds write in QOutlineMapper::convertPath
+  Resolves: bz#1996877
+
 * Wed Apr 28 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.2-3
 - Rebuild (binutils)
   Resolves: bz#1930040
